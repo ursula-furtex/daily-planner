@@ -37,6 +37,10 @@
   --accent-hover:  oklch(48% 0.10 150);
   --danger:        oklch(55% 0.12 25);
   --danger-light:  oklch(94% 0.05 25);
+  --status-dot-hold:          oklch(65% 0.010 60);
+  --status-dot-progress:      oklch(55% 0.07 150);
+  --status-dot-investigating: oklch(58% 0.08 75);
+  --status-dot-blocked:       oklch(55% 0.08 25);
   --shadow-sm:     0 1px 4px oklch(25% 0.015 60 / 0.06);
   --shadow-md:     0 4px 16px oklch(25% 0.015 60 / 0.10);
   --shadow-lg:     0 8px 32px oklch(25% 0.015 60 / 0.14);
@@ -689,6 +693,227 @@ a { color: inherit; text-decoration: none; }
 .week-block-time { font-size: 0.64rem; color: var(--text-secondary); }
 
 /* ============================================================
+   PROJECTS VIEW
+   ============================================================ */
+#projects-view {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+.projects-toolbar {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 14px 24px;
+  border-bottom: 1px solid var(--border);
+  background: var(--surface);
+  flex-shrink: 0;
+}
+.projects-count { font-size: 0.82rem; color: var(--text-muted); }
+.projects-toolbar-spacer { flex: 1; }
+
+.pv-board { flex: 1; position: relative; overflow: hidden; display: flex; }
+.pv-table-scroll { flex: 1; overflow: auto; }
+.pv-table { min-width: 900px; }
+
+.pv-col-grid {
+  display: grid;
+  grid-template-columns: 22px minmax(230px,2.3fr) 130px minmax(160px,1.5fr) 100px 92px 170px 34px;
+  align-items: center;
+  column-gap: 14px;
+}
+
+.pv-thead {
+  padding: 0 24px;
+  height: 38px;
+  background: var(--bg-2);
+  border-bottom: 1px solid var(--border);
+  position: sticky;
+  top: 0;
+  z-index: 2;
+}
+.pv-thead .pv-col-grid { height: 100%; }
+.pv-th {
+  font-size: 0.68rem;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--text-muted);
+}
+.pv-th-addcol {
+  width: 22px; height: 22px;
+  display: flex; align-items: center; justify-content: center;
+  border: 1px dashed var(--border-2);
+  border-radius: var(--radius-sm);
+  color: var(--text-muted);
+  font-size: 0.82rem;
+  background: transparent;
+  transition: all 0.15s;
+}
+.pv-th-addcol:hover { border-color: var(--accent); color: var(--accent); background: var(--accent-light); }
+
+.pv-row {
+  padding: 0 24px;
+  height: 60px;
+  border-bottom: 1px solid var(--border);
+  cursor: pointer;
+  position: relative;
+  transition: background 0.12s;
+}
+.pv-row:hover { background: var(--bg-2); }
+.pv-row.active { background: var(--bg-2); }
+.pv-row.active::before {
+  content: ''; position: absolute; left: 0; top: 0; bottom: 0; width: 3px; background: var(--accent);
+}
+.pv-row .pv-col-grid { height: 100%; }
+
+.pv-row-dot { width: 10px; height: 10px; border-radius: 50%; flex-shrink: 0; }
+.pv-row-name {
+  font-size: 0.87rem; font-weight: 600; color: var(--text-primary);
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+
+.pv-status-pill {
+  display: inline-flex; align-items: center; gap: 6px;
+  font-size: 0.7rem; font-weight: 500;
+  padding: 4px 10px 4px 8px;
+  border-radius: 99px;
+  white-space: nowrap;
+  width: fit-content;
+  background: var(--bg-2);
+  border: 1px solid var(--border);
+  color: var(--text-secondary);
+}
+.pv-status-dot { width: 6px; height: 6px; border-radius: 50%; flex-shrink: 0; }
+.pv-status-dot.on-hold { background: var(--status-dot-hold); }
+.pv-status-dot.in-progress { background: var(--status-dot-progress); }
+.pv-status-dot.investigating { background: var(--status-dot-investigating); }
+.pv-status-dot.blocked { background: var(--status-dot-blocked); }
+.pv-status-dot.done { background: var(--accent); }
+
+.pv-tags { display: flex; gap: 5px; flex-wrap: wrap; overflow: hidden; }
+.pv-tag-chip {
+  font-size: 0.68rem; font-weight: 500;
+  padding: 3px 8px;
+  border-radius: 5px;
+  white-space: nowrap;
+  background: transparent;
+  border: 1px solid var(--border);
+  color: var(--text-muted);
+}
+
+.pv-due { font-size: 0.78rem; color: var(--text-secondary); font-variant-numeric: tabular-nums; }
+.pv-due.empty { color: var(--text-muted); }
+
+.pv-priority { font-size: 0.7rem; font-weight: 500; width: fit-content; white-space: nowrap; color: var(--text-secondary); }
+
+.pv-progress { display: flex; align-items: center; gap: 8px; }
+.pv-pbar { flex: 1; height: 6px; background: var(--border); border-radius: 99px; overflow: hidden; }
+.pv-pbar-fill { height: 100%; border-radius: 99px; background: var(--accent); transition: width 0.3s; }
+.pv-pct { font-size: 0.72rem; color: var(--text-secondary); font-variant-numeric: tabular-nums; width: 32px; text-align: right; flex-shrink: 0; }
+
+.pv-empty-state {
+  display: flex; flex-direction: column; align-items: center; justify-content: center;
+  gap: 8px; padding: 60px 20px; color: var(--text-muted); font-size: 0.85rem; text-align: center;
+}
+
+/* Side panel */
+.pv-backdrop {
+  position: absolute; inset: 0;
+  background: oklch(25% 0.015 60 / 0.28);
+  opacity: 0; pointer-events: none;
+  transition: opacity 0.2s;
+  z-index: 3;
+}
+.pv-backdrop.show { opacity: 1; pointer-events: all; }
+
+.pv-panel {
+  position: absolute; top: 0; right: 0; bottom: 0;
+  width: 36%; min-width: 320px;
+  background: var(--surface);
+  border-left: 1px solid var(--border);
+  box-shadow: var(--shadow-lg);
+  display: flex; flex-direction: column;
+  transform: translateX(100%);
+  transition: transform 0.28s ease;
+  z-index: 4;
+}
+.pv-panel.show { transform: translateX(0); }
+
+.pv-panel-head {
+  display: flex; align-items: flex-start; justify-content: space-between; gap: 10px;
+  padding: 16px 20px 14px; border-bottom: 1px solid var(--border); flex-shrink: 0;
+}
+.pv-panel-title-group { display: flex; align-items: center; gap: 10px; flex: 1; min-width: 0; }
+.pv-panel-name-input {
+  font-family: var(--font-serif);
+  font-size: 1.1rem;
+  color: var(--text-primary);
+  border: none;
+  background: transparent;
+  outline: none;
+  flex: 1;
+  min-width: 0;
+  padding: 2px 0;
+  border-bottom: 1.5px solid transparent;
+  transition: border-color 0.15s;
+}
+.pv-panel-name-input:focus { border-bottom-color: var(--accent); }
+.pv-panel-close {
+  width: 26px; height: 26px; display: flex; align-items: center; justify-content: center;
+  border: none; background: var(--bg-2); border-radius: var(--radius-sm);
+  color: var(--text-secondary); font-size: 0.9rem; flex-shrink: 0;
+}
+.pv-panel-close:hover { background: var(--border-2); color: var(--text-primary); }
+
+.pv-panel-body { padding: 16px 20px 24px; overflow-y: auto; flex: 1; display: flex; flex-direction: column; gap: 16px; }
+
+.pv-progress-label { display: flex; align-items: baseline; justify-content: space-between; margin-bottom: 6px; }
+.pv-progress-frac { font-size: 0.78rem; color: var(--text-secondary); }
+.pv-progress-pct { font-size: 0.78rem; font-weight: 600; color: var(--text-primary); font-variant-numeric: tabular-nums; }
+
+.pv-sub-list { display: flex; flex-direction: column; gap: 6px; }
+.pv-sub-item {
+  display: flex; align-items: center; gap: 7px;
+  background: var(--bg);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  padding: 6px 8px;
+}
+.pv-sub-item input[type="checkbox"] { width: 15px; height: 15px; accent-color: var(--accent); cursor: pointer; flex-shrink: 0; }
+.pv-sub-item input[type="text"] {
+  flex: 1; border: none; background: transparent; font-size: 0.83rem; color: var(--text-primary); outline: none;
+}
+.pv-sub-item input[type="text"].completed { text-decoration: line-through; color: var(--text-muted); }
+.pv-sub-remove-btn {
+  width: 18px; height: 18px; display: flex; align-items: center; justify-content: center;
+  border: none; background: transparent; color: var(--text-muted); cursor: pointer;
+  border-radius: 4px; font-size: 0.85rem; flex-shrink: 0;
+}
+.pv-sub-remove-btn:hover { background: var(--danger-light); color: var(--danger); }
+
+.pv-tag-list { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.pv-tag-chip-editable {
+  display: inline-flex; align-items: center; gap: 5px;
+  font-size: 0.72rem; font-weight: 500;
+  padding: 3px 6px 3px 9px;
+  border-radius: 5px;
+  background: transparent;
+  border: 1px solid var(--border);
+  color: var(--text-secondary);
+}
+.pv-tag-remove {
+  border: none; background: transparent; color: var(--text-muted); cursor: pointer;
+  font-size: 0.78rem; padding: 0 1px; line-height: 1; border-radius: 3px;
+}
+.pv-tag-remove:hover { color: var(--danger); }
+.pv-tag-input {
+  border: none; background: transparent; font-size: 0.8rem; color: var(--text-primary);
+  outline: none; padding: 4px 2px; flex: 1; min-width: 80px;
+}
+
+/* ============================================================
    BLOCK EDITOR MODAL
    ============================================================ */
 .modal-overlay {
@@ -1321,8 +1546,8 @@ select.form-input { cursor: pointer; }
 <!-- HEADER -->
 <header id="app-header">
   <span class="header-title">Daily Planner</span>
-  <div class="header-divider"></div>
-  <div class="date-nav">
+  <div class="header-divider" id="hdr-divider-1"></div>
+  <div class="date-nav" id="date-nav">
     <button class="btn btn-icon" id="btn-prev" title="Previous">‹</button>
     <button class="btn" id="btn-date-label" title="Pick date"></button>
     <input type="date" id="date-picker-input">
@@ -1333,6 +1558,7 @@ select.form-input { cursor: pointer; }
   <div class="view-toggle">
     <button class="btn active" id="btn-view-day">Day</button>
     <button class="btn" id="btn-view-week">Week</button>
+    <button class="btn" id="btn-view-projects">Projects</button>
   </div>
   <div class="header-spacer"></div>
   <div class="header-actions">
@@ -1402,6 +1628,38 @@ select.form-input { cursor: pointer; }
     <div id="week-header"></div>
     <div id="week-scroll">
       <div id="week-grid"></div>
+    </div>
+  </div>
+
+  <!-- ===== PROJECTS VIEW ===== -->
+  <div id="projects-view" class="hidden">
+    <div class="projects-toolbar">
+      <span class="projects-count" id="projects-count"></span>
+      <div class="projects-toolbar-spacer"></div>
+      <button class="btn btn-primary" id="btn-new-project">+ New Project</button>
+    </div>
+    <div class="pv-board" id="pv-board">
+      <div class="pv-table-scroll">
+        <div class="pv-table">
+          <div class="pv-thead">
+            <div class="pv-col-grid">
+              <span></span>
+              <span class="pv-th">Project</span>
+              <span class="pv-th">Status</span>
+              <span class="pv-th">Tags</span>
+              <span class="pv-th">Due</span>
+              <span class="pv-th">Priority</span>
+              <span class="pv-th">Progress</span>
+              <button class="pv-th-addcol" id="pv-addcol-btn" title="Add column">+</button>
+            </div>
+          </div>
+          <div id="pv-rows"></div>
+        </div>
+      </div>
+      <div class="pv-backdrop" id="pv-backdrop"></div>
+      <aside class="pv-panel" id="pv-panel">
+        <div id="pv-panel-content" style="display:flex; flex-direction:column; flex:1; min-height:0;"></div>
+      </aside>
     </div>
   </div>
 
@@ -1799,6 +2057,7 @@ function loadData() {
   if (!appData.settings.locations) appData.settings.locations = [...DEFAULT_LOCATIONS];
   if (!appData.days) appData.days = {};
   if (!appData.recurrences) appData.recurrences = {};
+  if (!appData.projects) appData.projects = [];
 }
 
 function saveData() {
@@ -3533,20 +3792,410 @@ function renderWeekGrid(dates) {
   });
 }
 
+// ── Projects ──────────────────────────────────────────────────
+
+const PROJECT_STATUSES = [
+  { value:'on-hold',       label:'On Hold' },
+  { value:'in-progress',   label:'In Progress' },
+  { value:'investigating', label:'Investigating' },
+  { value:'blocked',       label:'Blocked' },
+  { value:'done',          label:'Done' },
+];
+const PROJECT_PRIORITIES = [
+  { value:'high',   label:'High' },
+  { value:'medium', label:'Medium' },
+  { value:'low',    label:'Low' },
+];
+// Muted, low-saturation identity colours — quiet differentiators, not colour blocks
+const PROJECT_COLORS = ['#d9d3dc', '#d2dad2', '#ddd4cb', '#d2d8dd', '#ddd0d2'];
+
+let activeProjectId = null;
+
+function escapeHtml(str) {
+  return (str == null ? '' : String(str))
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
+}
+
+function statusLabel(v) { return (PROJECT_STATUSES.find(s=>s.value===v)||{}).label || v; }
+function priorityLabel(v) { return (PROJECT_PRIORITIES.find(p=>p.value===v)||{}).label || v; }
+
+function projectFrac(p) {
+  const subs = p.subProjects || [];
+  const done = subs.filter(s=>s.completed).length;
+  const total = subs.length;
+  return { done, total, pct: total ? Math.round((done/total)*100) : 0 };
+}
+
+function formatProjectDue(due) {
+  return due ? formatDateShort(due) : null;
+}
+
+function tagsHTML(tags) {
+  return (tags||[]).map(t => `<span class="pv-tag-chip">${escapeHtml(t)}</span>`).join('');
+}
+
+function statusPillHTML(p) {
+  return `<span class="pv-status-pill"><span class="pv-status-dot ${p.status}"></span>${statusLabel(p.status)}</span>`;
+}
+
+function getProjectById(id) {
+  return (appData.projects||[]).find(p=>p.id===id);
+}
+
+function renderProjectsView() {
+  const projects = appData.projects || [];
+  document.getElementById('projects-count').textContent =
+    projects.length === 1 ? '1 project' : `${projects.length} projects`;
+  renderProjectRows();
+}
+
+function renderProjectRows() {
+  const rows = document.getElementById('pv-rows');
+  const projects = appData.projects || [];
+
+  if (projects.length === 0) {
+    rows.innerHTML = `<div class="pv-empty-state">No projects yet — click "+ New Project" to add your first one.</div>`;
+    return;
+  }
+
+  rows.innerHTML = projects.map(p => {
+    const f = projectFrac(p);
+    const due = formatProjectDue(p.due);
+    return `
+    <div class="pv-row ${p.id===activeProjectId?'active':''}" data-id="${p.id}">
+      <div class="pv-col-grid">
+        <span class="pv-row-dot" style="background:${p.color}"></span>
+        <span class="pv-row-name">${escapeHtml(p.name) || '(untitled project)'}</span>
+        ${statusPillHTML(p)}
+        <div class="pv-tags">${tagsHTML(p.tags)}</div>
+        <span class="pv-due ${due?'':'empty'}">${due || '—'}</span>
+        <span class="pv-priority">${priorityLabel(p.priority)}</span>
+        <div class="pv-progress">
+          <div class="pv-pbar"><div class="pv-pbar-fill" style="width:${f.pct}%"></div></div>
+          <span class="pv-pct">${f.total ? f.pct+'%' : '—'}</span>
+        </div>
+        <span></span>
+      </div>
+    </div>`;
+  }).join('');
+
+  rows.querySelectorAll('.pv-row').forEach(row => {
+    row.addEventListener('click', () => {
+      const id = row.dataset.id;
+      if (activeProjectId === id) closeProjectPanel();
+      else openProjectPanel(id);
+    });
+  });
+}
+
+// Patch a single row's dynamic bits in place so panel inputs don't lose focus on every keystroke
+function updateRowInPlace(p) {
+  const row = document.querySelector(`.pv-row[data-id="${p.id}"]`);
+  if (!row) { renderProjectRows(); return; }
+  const f = projectFrac(p);
+  const due = formatProjectDue(p.due);
+  row.querySelector('.pv-row-dot').style.background = p.color;
+  row.querySelector('.pv-row-name').textContent = p.name || '(untitled project)';
+  row.querySelector('.pv-status-pill').outerHTML = statusPillHTML(p);
+  row.querySelector('.pv-tags').innerHTML = tagsHTML(p.tags);
+  const dueEl = row.querySelector('.pv-due');
+  dueEl.textContent = due || '—';
+  dueEl.classList.toggle('empty', !due);
+  row.querySelector('.pv-priority').textContent = priorityLabel(p.priority);
+  row.querySelector('.pv-pbar-fill').style.width = f.pct + '%';
+  row.querySelector('.pv-pct').textContent = f.total ? f.pct+'%' : '—';
+}
+
+function openProjectPanel(id) {
+  activeProjectId = id;
+  renderProjectRows();
+  renderProjectPanel();
+}
+
+function closeProjectPanel() {
+  activeProjectId = null;
+  document.getElementById('pv-panel').classList.remove('show');
+  document.getElementById('pv-backdrop').classList.remove('show');
+  renderProjectRows();
+}
+
+function renderProjectPanel() {
+  const panel = document.getElementById('pv-panel');
+  const backdrop = document.getElementById('pv-backdrop');
+  const content = document.getElementById('pv-panel-content');
+  const p = getProjectById(activeProjectId);
+  if (!p) { closeProjectPanel(); return; }
+
+  const f = projectFrac(p);
+  const due = p.due || '';
+
+  content.innerHTML = `
+    <div class="pv-panel-head">
+      <div class="pv-panel-title-group">
+        <div class="color-swatch-wrapper" style="width:22px;height:22px;">
+          <div class="color-swatch-preview" style="background:${p.color}"></div>
+          <input type="color" id="pv-color-input" value="${p.color}" title="Pick colour">
+        </div>
+        <input type="text" class="pv-panel-name-input" id="pv-name-input" value="${escapeHtml(p.name)}" placeholder="Project name…">
+      </div>
+      <button class="pv-panel-close" id="pv-panel-close-btn">✕</button>
+    </div>
+    <div class="pv-panel-body">
+      <div class="form-row">
+        <div class="form-group">
+          <label for="pv-status-select">Status</label>
+          <select id="pv-status-select" class="form-input">
+            ${PROJECT_STATUSES.map(s=>`<option value="${s.value}" ${s.value===p.status?'selected':''}>${s.label}</option>`).join('')}
+          </select>
+        </div>
+        <div class="form-group">
+          <label for="pv-priority-select">Priority</label>
+          <select id="pv-priority-select" class="form-input">
+            ${PROJECT_PRIORITIES.map(pr=>`<option value="${pr.value}" ${pr.value===p.priority?'selected':''}>${pr.label}</option>`).join('')}
+          </select>
+        </div>
+      </div>
+
+      <div class="form-group">
+        <label for="pv-due-input">Due date</label>
+        <input type="date" id="pv-due-input" class="form-input" value="${due}">
+      </div>
+
+      <div class="form-group">
+        <label>Tags</label>
+        <div class="pv-tag-list" id="pv-tag-list"></div>
+      </div>
+
+      <div>
+        <div class="pv-progress-label">
+          <span class="pv-progress-frac" id="pv-frac">${f.total ? `${f.done}/${f.total} sub-projects complete` : 'No sub-projects yet'}</span>
+          <span class="pv-progress-pct" id="pv-pct">${f.total ? f.pct+'%' : ''}</span>
+        </div>
+        <div class="pv-pbar"><div class="pv-pbar-fill" id="pv-fill" style="width:${f.pct}%"></div></div>
+      </div>
+
+      <div class="form-group">
+        <label for="pv-notes-input">Notes</label>
+        <textarea id="pv-notes-input" class="form-input" rows="3" placeholder="Notes for this project…" style="resize:vertical;">${escapeHtml(p.notes||'')}</textarea>
+      </div>
+
+      <div>
+        <div class="form-section-title" style="margin-bottom:10px;">Sub-projects</div>
+        <div class="pv-sub-list" id="pv-sub-list"></div>
+        <button class="add-task-btn" id="pv-add-sub-btn" style="margin-top:8px;">+ Add sub-project</button>
+      </div>
+
+      <button class="btn btn-danger" id="pv-delete-btn" style="align-self:flex-start;">Delete Project</button>
+    </div>
+  `;
+
+  renderProjectTagList(p);
+  renderProjectSubList(p);
+
+  document.getElementById('pv-name-input').addEventListener('input', e => {
+    p.name = e.target.value;
+    saveData();
+    updateRowInPlace(p);
+  });
+
+  document.getElementById('pv-color-input').addEventListener('input', e => {
+    p.color = e.target.value;
+    saveData();
+    content.querySelector('.color-swatch-preview').style.background = p.color;
+    updateRowInPlace(p);
+  });
+
+  document.getElementById('pv-status-select').addEventListener('change', e => {
+    p.status = e.target.value;
+    saveData();
+    updateRowInPlace(p);
+  });
+
+  document.getElementById('pv-priority-select').addEventListener('change', e => {
+    p.priority = e.target.value;
+    saveData();
+    updateRowInPlace(p);
+  });
+
+  document.getElementById('pv-due-input').addEventListener('change', e => {
+    p.due = e.target.value || null;
+    saveData();
+    updateRowInPlace(p);
+  });
+
+  document.getElementById('pv-notes-input').addEventListener('input', e => {
+    p.notes = e.target.value;
+    saveData();
+  });
+
+  document.getElementById('pv-add-sub-btn').addEventListener('click', () => {
+    if (!p.subProjects) p.subProjects = [];
+    p.subProjects.push({ id: uid(), text: '', completed: false });
+    saveData();
+    renderProjectSubList(p);
+    updateProjectProgressInPanel(p);
+    updateRowInPlace(p);
+    setTimeout(() => {
+      const inputs = document.querySelectorAll('#pv-sub-list input[type=text]');
+      if (inputs.length) inputs[inputs.length-1].focus();
+    }, 10);
+  });
+
+  document.getElementById('pv-panel-close-btn').addEventListener('click', closeProjectPanel);
+
+  document.getElementById('pv-delete-btn').addEventListener('click', () => {
+    showConfirm('Delete Project', `Delete "${p.name || '(untitled project)'}" and all its sub-projects?`,
+      () => {
+        appData.projects = appData.projects.filter(x=>x.id!==p.id);
+        saveData();
+        closeProjectPanel();
+        renderProjectsView();
+        showToast('Project deleted');
+      }, 'Delete', true);
+  });
+
+  panel.classList.add('show');
+  backdrop.classList.add('show');
+}
+
+function renderProjectTagList(p) {
+  const wrap = document.getElementById('pv-tag-list');
+  if (!wrap) return;
+  wrap.innerHTML = (p.tags||[]).map((t,idx) => `
+    <span class="pv-tag-chip-editable">${escapeHtml(t)}<button class="pv-tag-remove" data-idx="${idx}">×</button></span>
+  `).join('') + `<input type="text" class="pv-tag-input" id="pv-tag-input" placeholder="Add tag…">`;
+
+  wrap.querySelectorAll('.pv-tag-remove').forEach(btn => {
+    btn.addEventListener('click', () => {
+      p.tags.splice(+btn.dataset.idx, 1);
+      saveData();
+      renderProjectTagList(p);
+      updateRowInPlace(p);
+    });
+  });
+
+  const input = document.getElementById('pv-tag-input');
+  input.addEventListener('keydown', e => {
+    if ((e.key === 'Enter' || e.key === ',') && input.value.trim()) {
+      e.preventDefault();
+      if (!p.tags) p.tags = [];
+      p.tags.push(input.value.trim());
+      saveData();
+      renderProjectTagList(p);
+      updateRowInPlace(p);
+      setTimeout(() => document.getElementById('pv-tag-input')?.focus(), 10);
+    } else if (e.key === 'Backspace' && !input.value && p.tags && p.tags.length) {
+      p.tags.pop();
+      saveData();
+      renderProjectTagList(p);
+      updateRowInPlace(p);
+    }
+  });
+}
+
+function renderProjectSubList(p) {
+  const list = document.getElementById('pv-sub-list');
+  if (!list) return;
+  const subs = p.subProjects || [];
+  list.innerHTML = subs.map((s,idx) => `
+    <div class="pv-sub-item" data-idx="${idx}">
+      <input type="checkbox" ${s.completed?'checked':''}>
+      <input type="text" value="${escapeHtml(s.text)}" placeholder="Sub-project…" class="${s.completed?'completed':''}">
+      <button class="pv-sub-remove-btn" title="Remove">×</button>
+    </div>
+  `).join('');
+
+  list.querySelectorAll('.pv-sub-item').forEach(row => {
+    const idx = +row.dataset.idx;
+    const cb = row.querySelector('input[type=checkbox]');
+    const txt = row.querySelector('input[type=text]');
+    const rm = row.querySelector('.pv-sub-remove-btn');
+
+    cb.addEventListener('change', () => {
+      subs[idx].completed = cb.checked;
+      txt.classList.toggle('completed', cb.checked);
+      saveData();
+      updateProjectProgressInPanel(p);
+      updateRowInPlace(p);
+    });
+    txt.addEventListener('input', () => {
+      subs[idx].text = txt.value;
+      saveData();
+    });
+    rm.addEventListener('click', () => {
+      subs.splice(idx, 1);
+      saveData();
+      renderProjectSubList(p);
+      updateProjectProgressInPanel(p);
+      updateRowInPlace(p);
+    });
+  });
+}
+
+function updateProjectProgressInPanel(p) {
+  const f = projectFrac(p);
+  const fracEl = document.getElementById('pv-frac');
+  const pctEl = document.getElementById('pv-pct');
+  const fillEl = document.getElementById('pv-fill');
+  if (fracEl) fracEl.textContent = f.total ? `${f.done}/${f.total} sub-projects complete` : 'No sub-projects yet';
+  if (pctEl) pctEl.textContent = f.total ? f.pct+'%' : '';
+  if (fillEl) fillEl.style.width = f.pct+'%';
+}
+
+function createProject() {
+  const projects = appData.projects || (appData.projects = []);
+  const project = {
+    id: uid(),
+    name: 'New Project',
+    color: PROJECT_COLORS[projects.length % PROJECT_COLORS.length],
+    status: 'in-progress',
+    priority: 'medium',
+    tags: [],
+    due: null,
+    notes: '',
+    subProjects: [],
+  };
+  projects.push(project);
+  saveData();
+  renderProjectsView();
+  openProjectPanel(project.id);
+  setTimeout(() => {
+    const inp = document.getElementById('pv-name-input');
+    if (inp) { inp.focus(); inp.select(); }
+  }, 20);
+}
+
+document.getElementById('btn-new-project').addEventListener('click', createProject);
+document.getElementById('pv-backdrop').addEventListener('click', closeProjectPanel);
+document.getElementById('pv-addcol-btn').addEventListener('click', () => {
+  showToast('Custom columns are coming soon');
+});
+
 // ── View switching ────────────────────────────────────────────
 
 function setView(view) {
   currentView = view;
   document.getElementById('daily-view').classList.toggle('hidden', view !== 'day');
   document.getElementById('weekly-view').classList.toggle('hidden', view !== 'week');
+  document.getElementById('projects-view').classList.toggle('hidden', view !== 'projects');
   document.getElementById('btn-view-day').classList.toggle('active', view === 'day');
   document.getElementById('btn-view-week').classList.toggle('active', view === 'week');
+  document.getElementById('btn-view-projects').classList.toggle('active', view === 'projects');
+  document.getElementById('hdr-divider-1').classList.toggle('hidden', view === 'projects');
+  document.getElementById('date-nav').classList.toggle('hidden', view === 'projects');
 
   if (view === 'day') {
     renderDailyView();
-  } else {
+  } else if (view === 'week') {
     if (!currentWeekStart) currentWeekStart = getWeekMonday(currentDate);
     renderWeeklyView();
+  } else if (view === 'projects') {
+    closeProjectPanel();
+    renderProjectsView();
   }
 }
 
@@ -3846,6 +4495,7 @@ document.getElementById('btn-date-label').addEventListener('click', () => {
 
 document.getElementById('btn-view-day').addEventListener('click', () => setView('day'));
 document.getElementById('btn-view-week').addEventListener('click', () => setView('week'));
+document.getElementById('btn-view-projects').addEventListener('click', () => setView('projects'));
 document.getElementById('btn-settings').addEventListener('click', openSettings);
 
 // ── Notes auto-save ───────────────────────────────────────────
@@ -3866,6 +4516,7 @@ document.addEventListener('keydown', e => {
     closeQuickAdd();
     closeEditor();
     closeSettings();
+    closeProjectPanel();
     document.getElementById('recur-choice-overlay').classList.add('hidden');
     document.getElementById('confirm-overlay').classList.add('hidden');
   }
