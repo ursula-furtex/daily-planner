@@ -37,10 +37,6 @@
   --accent-hover:  oklch(48% 0.10 150);
   --danger:        oklch(55% 0.12 25);
   --danger-light:  oklch(94% 0.05 25);
-  --status-dot-hold:          oklch(65% 0.010 60);
-  --status-dot-progress:      oklch(55% 0.07 150);
-  --status-dot-investigating: oklch(58% 0.08 75);
-  --status-dot-blocked:       oklch(55% 0.08 25);
   --shadow-sm:     0 1px 4px oklch(25% 0.015 60 / 0.06);
   --shadow-md:     0 4px 16px oklch(25% 0.015 60 / 0.10);
   --shadow-lg:     0 8px 32px oklch(25% 0.015 60 / 0.14);
@@ -715,11 +711,11 @@ a { color: inherit; text-decoration: none; }
 
 .pv-board { flex: 1; position: relative; overflow: hidden; display: flex; }
 .pv-table-scroll { flex: 1; overflow: auto; }
-.pv-table { min-width: 900px; }
+.pv-table { min-width: 980px; }
 
 .pv-col-grid {
   display: grid;
-  grid-template-columns: 22px minmax(230px,2.3fr) 130px minmax(160px,1.5fr) 100px 92px 170px 34px;
+  grid-template-columns: 22px minmax(230px,2.3fr) 130px minmax(160px,1.5fr) 100px 92px 80px 170px 34px;
   align-items: center;
   column-gap: 14px;
 }
@@ -786,11 +782,6 @@ a { color: inherit; text-decoration: none; }
   color: var(--text-secondary);
 }
 .pv-status-dot { width: 6px; height: 6px; border-radius: 50%; flex-shrink: 0; }
-.pv-status-dot.on-hold { background: var(--status-dot-hold); }
-.pv-status-dot.in-progress { background: var(--status-dot-progress); }
-.pv-status-dot.investigating { background: var(--status-dot-investigating); }
-.pv-status-dot.blocked { background: var(--status-dot-blocked); }
-.pv-status-dot.done { background: var(--accent); }
 
 .pv-tags { display: flex; gap: 5px; flex-wrap: wrap; overflow: hidden; }
 .pv-tag-chip {
@@ -807,6 +798,24 @@ a { color: inherit; text-decoration: none; }
 .pv-due.empty { color: var(--text-muted); }
 
 .pv-priority { font-size: 0.7rem; font-weight: 500; width: fit-content; white-space: nowrap; color: var(--text-secondary); }
+
+.pv-subs-count { font-size: 0.78rem; color: var(--text-secondary); font-variant-numeric: tabular-nums; }
+.pv-subs-count.empty { color: var(--text-muted); }
+
+.pv-custom-cell {
+  font-size: 0.78rem; color: var(--text-secondary);
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+
+.pv-th-custom { display: flex; align-items: center; gap: 5px; overflow: hidden; }
+.pv-th-custom span { overflow: hidden; text-overflow: ellipsis; }
+.pv-th-remove {
+  border: none; background: transparent; color: var(--text-muted); cursor: pointer;
+  font-size: 0.85rem; padding: 0; line-height: 1; flex-shrink: 0;
+  opacity: 0; transition: opacity 0.15s;
+}
+.pv-th-custom:hover .pv-th-remove { opacity: 1; }
+.pv-th-remove:hover { color: var(--danger); }
 
 .pv-progress { display: flex; align-items: center; gap: 8px; }
 .pv-pbar { flex: 1; height: 6px; background: var(--border); border-radius: 99px; overflow: hidden; }
@@ -1641,18 +1650,7 @@ select.form-input { cursor: pointer; }
     <div class="pv-board" id="pv-board">
       <div class="pv-table-scroll">
         <div class="pv-table">
-          <div class="pv-thead">
-            <div class="pv-col-grid">
-              <span></span>
-              <span class="pv-th">Project</span>
-              <span class="pv-th">Status</span>
-              <span class="pv-th">Tags</span>
-              <span class="pv-th">Due</span>
-              <span class="pv-th">Priority</span>
-              <span class="pv-th">Progress</span>
-              <button class="pv-th-addcol" id="pv-addcol-btn" title="Add column">+</button>
-            </div>
-          </div>
+          <div class="pv-thead" id="pv-thead"></div>
           <div id="pv-rows"></div>
         </div>
       </div>
@@ -1793,6 +1791,8 @@ select.form-input { cursor: pointer; }
     <div class="settings-tabs">
       <div class="settings-tab active" data-tab="categories">Categories</div>
       <div class="settings-tab" data-tab="locations">Locations</div>
+      <div class="settings-tab" data-tab="projectStatuses">Status</div>
+      <div class="settings-tab" data-tab="projectPriorities">Priority</div>
       <div class="settings-tab" data-tab="data">Data</div>
     </div>
     <div class="modal-body" id="settings-body" style="padding-top:16px;">
@@ -1819,6 +1819,29 @@ select.form-input { cursor: pointer; }
       <div class="modal-footer-spacer"></div>
       <button class="btn" id="confirm-cancel-btn">Cancel</button>
       <button class="btn btn-primary" id="confirm-ok-btn">Confirm</button>
+    </div>
+  </div>
+</div>
+
+<!-- ============================================================
+     ADD COLUMN DIALOG (Projects view)
+     ============================================================ -->
+<div class="modal-overlay hidden" id="add-column-overlay">
+  <div class="modal-box confirm-box" style="max-width:380px;">
+    <div class="modal-header">
+      <span class="modal-title">Add Column</span>
+      <button class="modal-close" id="add-column-close-btn">✕</button>
+    </div>
+    <div class="modal-body" style="padding:14px 22px 22px;">
+      <div class="form-group">
+        <label for="add-column-name">Column name</label>
+        <input type="text" id="add-column-name" class="form-input" placeholder="e.g. Assignee, Project Scope…">
+      </div>
+    </div>
+    <div class="modal-footer">
+      <div class="modal-footer-spacer"></div>
+      <button class="btn" id="add-column-cancel-btn">Cancel</button>
+      <button class="btn btn-primary" id="add-column-save-btn">Add Column</button>
     </div>
   </div>
 </div>
@@ -2027,6 +2050,19 @@ const DEFAULT_CATEGORIES = [
 
 const DEFAULT_LOCATIONS = ['At Desk','Quiet Room','Meeting Room','Teams Meeting','Custom'];
 
+const DEFAULT_PROJECT_STATUSES = [
+  { id:'status-on-hold',       name:'On Hold',       color:'#a8a29a' },
+  { id:'status-in-progress',   name:'In Progress',   color:'#6f9670' },
+  { id:'status-investigating', name:'Investigating', color:'#b8873f' },
+  { id:'status-blocked',       name:'Blocked',       color:'#b25a48' },
+  { id:'status-done',          name:'Done',          color:'#4f7d55' },
+];
+const DEFAULT_PROJECT_PRIORITIES = [
+  { id:'priority-high',   name:'High' },
+  { id:'priority-medium', name:'Medium' },
+  { id:'priority-low',    name:'Low' },
+];
+
 // ── State ──────────────────────────────────────────────────────
 
 let appData = null;
@@ -2055,9 +2091,22 @@ function loadData() {
   if (!appData.settings) appData.settings = {};
   if (!appData.settings.categories) appData.settings.categories = JSON.parse(JSON.stringify(DEFAULT_CATEGORIES));
   if (!appData.settings.locations) appData.settings.locations = [...DEFAULT_LOCATIONS];
+  if (!appData.settings.projectStatuses) appData.settings.projectStatuses = JSON.parse(JSON.stringify(DEFAULT_PROJECT_STATUSES));
+  if (!appData.settings.projectPriorities) appData.settings.projectPriorities = JSON.parse(JSON.stringify(DEFAULT_PROJECT_PRIORITIES));
   if (!appData.days) appData.days = {};
   if (!appData.recurrences) appData.recurrences = {};
   if (!appData.projects) appData.projects = [];
+  if (!appData.projectColumns) appData.projectColumns = [];
+
+  // One-time migration: an earlier build stored project status/priority as fixed
+  // slugs rather than the settings-driven ids used now — remap anything that
+  // still looks like the old format so existing projects don't show blank.
+  const legacyStatusMap = { 'on-hold':'status-on-hold', 'in-progress':'status-in-progress', 'investigating':'status-investigating', 'blocked':'status-blocked', 'done':'status-done' };
+  const legacyPriorityMap = { 'high':'priority-high', 'medium':'priority-medium', 'low':'priority-low' };
+  appData.projects.forEach(p => {
+    if (legacyStatusMap[p.status]) p.status = legacyStatusMap[p.status];
+    if (legacyPriorityMap[p.priority]) p.priority = legacyPriorityMap[p.priority];
+  });
 }
 
 function saveData() {
@@ -3794,18 +3843,6 @@ function renderWeekGrid(dates) {
 
 // ── Projects ──────────────────────────────────────────────────
 
-const PROJECT_STATUSES = [
-  { value:'on-hold',       label:'On Hold' },
-  { value:'in-progress',   label:'In Progress' },
-  { value:'investigating', label:'Investigating' },
-  { value:'blocked',       label:'Blocked' },
-  { value:'done',          label:'Done' },
-];
-const PROJECT_PRIORITIES = [
-  { value:'high',   label:'High' },
-  { value:'medium', label:'Medium' },
-  { value:'low',    label:'Low' },
-];
 // Muted, low-saturation identity colours — quiet differentiators, not colour blocks
 const PROJECT_COLORS = ['#d9d3dc', '#d2dad2', '#ddd4cb', '#d2d8dd', '#ddd0d2'];
 
@@ -3820,8 +3857,21 @@ function escapeHtml(str) {
     .replace(/'/g, '&#39;');
 }
 
-function statusLabel(v) { return (PROJECT_STATUSES.find(s=>s.value===v)||{}).label || v; }
-function priorityLabel(v) { return (PROJECT_PRIORITIES.find(p=>p.value===v)||{}).label || v; }
+function getProjectStatuses() { return appData.settings.projectStatuses || []; }
+function getProjectPriorities() { return appData.settings.projectPriorities || []; }
+
+function statusLabel(id) { const s = getProjectStatuses().find(x=>x.id===id); return s ? s.name : ''; }
+function statusColor(id) { const s = getProjectStatuses().find(x=>x.id===id); return s ? s.color : 'var(--text-muted)'; }
+function priorityLabel(id) { const p = getProjectPriorities().find(x=>x.id===id); return p ? p.name : ''; }
+
+function defaultStatusId() {
+  const list = getProjectStatuses();
+  return ((list.find(s=>s.name==='In Progress')) || list[0] || {}).id || '';
+}
+function defaultPriorityId() {
+  const list = getProjectPriorities();
+  return ((list.find(p=>p.name==='Medium')) || list[0] || {}).id || '';
+}
 
 function projectFrac(p) {
   const subs = p.subProjects || [];
@@ -3839,18 +3889,77 @@ function tagsHTML(tags) {
 }
 
 function statusPillHTML(p) {
-  return `<span class="pv-status-pill"><span class="pv-status-dot ${p.status}"></span>${statusLabel(p.status)}</span>`;
+  const label = statusLabel(p.status);
+  return `<span class="pv-status-pill"><span class="pv-status-dot" style="background:${statusColor(p.status)}"></span>${escapeHtml(label || '—')}</span>`;
 }
 
 function getProjectById(id) {
   return (appData.projects||[]).find(p=>p.id===id);
 }
 
+// ── Custom columns ───────────────────────────────────────────
+function getProjectColumns() { return appData.projectColumns || []; }
+
+function pvGridTemplate() {
+  const customCols = getProjectColumns().map(()=>'130px').join(' ');
+  return `22px minmax(230px,2.3fr) 130px minmax(160px,1.5fr) 100px 92px 80px 170px${customCols?' '+customCols:''} 34px`;
+}
+
+function customFieldsHTML(p) {
+  const custom = p.customFields || {};
+  return getProjectColumns().map(col =>
+    `<span class="pv-custom-cell">${escapeHtml(custom[col.id] || '') || '—'}</span>`
+  ).join('');
+}
+
 function renderProjectsView() {
   const projects = appData.projects || [];
   document.getElementById('projects-count').textContent =
     projects.length === 1 ? '1 project' : `${projects.length} projects`;
+  renderProjectThead();
   renderProjectRows();
+}
+
+function renderProjectThead() {
+  const thead = document.getElementById('pv-thead');
+  const customCols = getProjectColumns();
+  thead.innerHTML = `
+    <div class="pv-col-grid" style="grid-template-columns:${pvGridTemplate()}">
+      <span></span>
+      <span class="pv-th">Project</span>
+      <span class="pv-th">Status</span>
+      <span class="pv-th">Tags</span>
+      <span class="pv-th">Due</span>
+      <span class="pv-th">Priority</span>
+      <span class="pv-th">Subs</span>
+      <span class="pv-th">Progress</span>
+      ${customCols.map(col => `
+        <span class="pv-th pv-th-custom" data-col-id="${col.id}">
+          <span>${escapeHtml(col.name)}</span>
+          <button class="pv-th-remove" data-col-id="${col.id}" title="Remove column">×</button>
+        </span>
+      `).join('')}
+      <button class="pv-th-addcol" id="pv-addcol-btn" title="Add column">+</button>
+    </div>
+  `;
+
+  thead.querySelectorAll('.pv-th-remove').forEach(btn => {
+    btn.addEventListener('click', () => {
+      const col = customCols.find(c=>c.id===btn.dataset.colId);
+      if (!col) return;
+      showConfirm('Remove Column', `Remove "${col.name}" and its values from every project?`,
+        () => {
+          appData.projectColumns = customCols.filter(c=>c.id!==col.id);
+          (appData.projects||[]).forEach(p => { if (p.customFields) delete p.customFields[col.id]; });
+          saveData();
+          renderProjectsView();
+          if (activeProjectId) renderProjectPanel();
+          showToast('Column removed');
+        }, 'Remove', true);
+    });
+  });
+
+  document.getElementById('pv-addcol-btn').addEventListener('click', openAddColumnModal);
 }
 
 function renderProjectRows() {
@@ -3867,17 +3976,19 @@ function renderProjectRows() {
     const due = formatProjectDue(p.due);
     return `
     <div class="pv-row ${p.id===activeProjectId?'active':''}" data-id="${p.id}">
-      <div class="pv-col-grid">
+      <div class="pv-col-grid" style="grid-template-columns:${pvGridTemplate()}">
         <span class="pv-row-dot" style="background:${p.color}"></span>
         <span class="pv-row-name">${escapeHtml(p.name) || '(untitled project)'}</span>
         ${statusPillHTML(p)}
         <div class="pv-tags">${tagsHTML(p.tags)}</div>
         <span class="pv-due ${due?'':'empty'}">${due || '—'}</span>
-        <span class="pv-priority">${priorityLabel(p.priority)}</span>
+        <span class="pv-priority">${escapeHtml(priorityLabel(p.priority) || '—')}</span>
+        <span class="pv-subs-count ${f.total?'':'empty'}">${f.total || '—'}</span>
         <div class="pv-progress">
           <div class="pv-pbar"><div class="pv-pbar-fill" style="width:${f.pct}%"></div></div>
           <span class="pv-pct">${f.total ? f.pct+'%' : '—'}</span>
         </div>
+        ${customFieldsHTML(p)}
         <span></span>
       </div>
     </div>`;
@@ -3905,9 +4016,16 @@ function updateRowInPlace(p) {
   const dueEl = row.querySelector('.pv-due');
   dueEl.textContent = due || '—';
   dueEl.classList.toggle('empty', !due);
-  row.querySelector('.pv-priority').textContent = priorityLabel(p.priority);
+  row.querySelector('.pv-priority').textContent = priorityLabel(p.priority) || '—';
+  const subsEl = row.querySelector('.pv-subs-count');
+  subsEl.textContent = f.total || '—';
+  subsEl.classList.toggle('empty', !f.total);
   row.querySelector('.pv-pbar-fill').style.width = f.pct + '%';
   row.querySelector('.pv-pct').textContent = f.total ? f.pct+'%' : '—';
+  const customCells = row.querySelectorAll('.pv-custom-cell');
+  getProjectColumns().forEach((col, i) => {
+    if (customCells[i]) customCells[i].textContent = (p.customFields||{})[col.id] || '—';
+  });
 }
 
 function openProjectPanel(id) {
@@ -3949,13 +4067,13 @@ function renderProjectPanel() {
         <div class="form-group">
           <label for="pv-status-select">Status</label>
           <select id="pv-status-select" class="form-input">
-            ${PROJECT_STATUSES.map(s=>`<option value="${s.value}" ${s.value===p.status?'selected':''}>${s.label}</option>`).join('')}
+            ${getProjectStatuses().map(s=>`<option value="${s.id}" ${s.id===p.status?'selected':''}>${escapeHtml(s.name)}</option>`).join('')}
           </select>
         </div>
         <div class="form-group">
           <label for="pv-priority-select">Priority</label>
           <select id="pv-priority-select" class="form-input">
-            ${PROJECT_PRIORITIES.map(pr=>`<option value="${pr.value}" ${pr.value===p.priority?'selected':''}>${pr.label}</option>`).join('')}
+            ${getProjectPriorities().map(pr=>`<option value="${pr.id}" ${pr.id===p.priority?'selected':''}>${escapeHtml(pr.name)}</option>`).join('')}
           </select>
         </div>
       </div>
@@ -3977,6 +4095,17 @@ function renderProjectPanel() {
         </div>
         <div class="pv-pbar"><div class="pv-pbar-fill" id="pv-fill" style="width:${f.pct}%"></div></div>
       </div>
+
+      ${getProjectColumns().length ? `
+      <div style="display:flex;flex-direction:column;gap:10px;">
+        <div class="form-section-title">Custom Fields</div>
+        ${getProjectColumns().map(col => `
+          <div class="form-group">
+            <label>${escapeHtml(col.name)}</label>
+            <input type="text" class="form-input pv-custom-field-input" data-col-id="${col.id}" value="${escapeHtml((p.customFields||{})[col.id]||'')}">
+          </div>
+        `).join('')}
+      </div>` : ''}
 
       <div class="form-group">
         <label for="pv-notes-input">Notes</label>
@@ -4030,6 +4159,15 @@ function renderProjectPanel() {
   document.getElementById('pv-notes-input').addEventListener('input', e => {
     p.notes = e.target.value;
     saveData();
+  });
+
+  content.querySelectorAll('.pv-custom-field-input').forEach(inp => {
+    inp.addEventListener('input', e => {
+      if (!p.customFields) p.customFields = {};
+      p.customFields[inp.dataset.colId] = e.target.value;
+      saveData();
+      updateRowInPlace(p);
+    });
   });
 
   document.getElementById('pv-add-sub-btn').addEventListener('click', () => {
@@ -4152,12 +4290,13 @@ function createProject() {
     id: uid(),
     name: 'New Project',
     color: PROJECT_COLORS[projects.length % PROJECT_COLORS.length],
-    status: 'in-progress',
-    priority: 'medium',
+    status: defaultStatusId(),
+    priority: defaultPriorityId(),
     tags: [],
     due: null,
     notes: '',
     subProjects: [],
+    customFields: {},
   };
   projects.push(project);
   saveData();
@@ -4171,8 +4310,35 @@ function createProject() {
 
 document.getElementById('btn-new-project').addEventListener('click', createProject);
 document.getElementById('pv-backdrop').addEventListener('click', closeProjectPanel);
-document.getElementById('pv-addcol-btn').addEventListener('click', () => {
-  showToast('Custom columns are coming soon');
+
+// ── Add Column dialog ─────────────────────────────────────────
+
+function openAddColumnModal() {
+  document.getElementById('add-column-name').value = '';
+  document.getElementById('add-column-overlay').classList.remove('hidden');
+  setTimeout(() => document.getElementById('add-column-name').focus(), 30);
+}
+function closeAddColumnModal() {
+  document.getElementById('add-column-overlay').classList.add('hidden');
+}
+function saveNewColumn() {
+  const name = document.getElementById('add-column-name').value.trim();
+  if (!name) { showToast('Please enter a column name', 'error'); return; }
+  appData.projectColumns.push({ id: uid(), name });
+  saveData();
+  closeAddColumnModal();
+  renderProjectsView();
+  if (activeProjectId) renderProjectPanel();
+  showToast('Column added', 'success');
+}
+document.getElementById('add-column-close-btn').addEventListener('click', closeAddColumnModal);
+document.getElementById('add-column-cancel-btn').addEventListener('click', closeAddColumnModal);
+document.getElementById('add-column-save-btn').addEventListener('click', saveNewColumn);
+document.getElementById('add-column-name').addEventListener('keydown', e => {
+  if (e.key === 'Enter') { e.preventDefault(); saveNewColumn(); }
+});
+document.getElementById('add-column-overlay').addEventListener('click', e => {
+  if (e.target === e.currentTarget) closeAddColumnModal();
 });
 
 // ── View switching ────────────────────────────────────────────
@@ -4204,10 +4370,14 @@ function setView(view) {
 let settingsTab = 'categories';
 let settingsEditCats = [];
 let settingsEditLocs = [];
+let settingsEditProjStatuses = [];
+let settingsEditProjPriorities = [];
 
 function openSettings() {
   settingsEditCats = JSON.parse(JSON.stringify(appData.settings.categories));
   settingsEditLocs = [...appData.settings.locations];
+  settingsEditProjStatuses = JSON.parse(JSON.stringify(appData.settings.projectStatuses));
+  settingsEditProjPriorities = JSON.parse(JSON.stringify(appData.settings.projectPriorities));
   settingsTab = 'categories';
   document.querySelectorAll('.settings-tab').forEach(t => {
     t.classList.toggle('active', t.dataset.tab === 'categories');
@@ -4328,6 +4498,113 @@ function renderSettingsTab() {
     body.appendChild(list);
     body.appendChild(addRow);
 
+  } else if (settingsTab === 'projectStatuses') {
+    const hint = document.createElement('p');
+    hint.style.cssText = 'font-size:0.76rem;color:var(--text-muted);line-height:1.5;margin-bottom:10px;';
+    hint.textContent = 'These appear in the Status column and dropdown on the Projects view.';
+    body.appendChild(hint);
+
+    const list = document.createElement('div');
+
+    settingsEditProjStatuses.forEach((status, idx) => {
+      const row = document.createElement('div');
+      row.className = 'cat-editor-item';
+
+      const swatchWrap = document.createElement('div');
+      swatchWrap.className = 'color-swatch-wrapper';
+      swatchWrap.style.width = '28px';
+      swatchWrap.style.height = '28px';
+      const swatchPreview = document.createElement('div');
+      swatchPreview.className = 'color-swatch-preview';
+      swatchPreview.style.background = status.color;
+      const colorInp = document.createElement('input');
+      colorInp.type = 'color';
+      colorInp.value = status.color;
+      colorInp.title = 'Pick colour';
+      colorInp.addEventListener('input', () => {
+        settingsEditProjStatuses[idx].color = colorInp.value;
+        swatchPreview.style.background = colorInp.value;
+      });
+      swatchWrap.appendChild(swatchPreview);
+      swatchWrap.appendChild(colorInp);
+      row.appendChild(swatchWrap);
+
+      const nameInp = document.createElement('input');
+      nameInp.type = 'text';
+      nameInp.className = 'cat-name-input';
+      nameInp.value = status.name;
+      nameInp.addEventListener('input', () => { settingsEditProjStatuses[idx].name = nameInp.value; });
+      row.appendChild(nameInp);
+
+      const delBtn = document.createElement('button');
+      delBtn.className = 'cat-delete-btn';
+      delBtn.textContent = '×';
+      delBtn.title = 'Delete status';
+      delBtn.addEventListener('click', () => {
+        settingsEditProjStatuses.splice(idx, 1);
+        renderSettingsTab();
+      });
+      row.appendChild(delBtn);
+
+      list.appendChild(row);
+    });
+
+    const addBtn = document.createElement('button');
+    addBtn.className = 'add-task-btn';
+    addBtn.style.marginTop = '10px';
+    addBtn.textContent = '+ Add status';
+    addBtn.addEventListener('click', () => {
+      settingsEditProjStatuses.push({ id: uid(), name: 'New Status', color: '#c9c4bd' });
+      renderSettingsTab();
+    });
+
+    body.appendChild(list);
+    body.appendChild(addBtn);
+
+  } else if (settingsTab === 'projectPriorities') {
+    const hint = document.createElement('p');
+    hint.style.cssText = 'font-size:0.76rem;color:var(--text-muted);line-height:1.5;margin-bottom:10px;';
+    hint.textContent = 'These appear in the Priority column and dropdown on the Projects view.';
+    body.appendChild(hint);
+
+    const list = document.createElement('div');
+
+    settingsEditProjPriorities.forEach((pri, idx) => {
+      const row = document.createElement('div');
+      row.className = 'cat-editor-item';
+
+      const nameInp = document.createElement('input');
+      nameInp.type = 'text';
+      nameInp.className = 'cat-name-input';
+      nameInp.value = pri.name;
+      nameInp.addEventListener('input', () => { settingsEditProjPriorities[idx].name = nameInp.value; });
+      row.appendChild(nameInp);
+
+      const delBtn = document.createElement('button');
+      delBtn.className = 'cat-delete-btn';
+      delBtn.textContent = '×';
+      delBtn.title = 'Delete priority';
+      delBtn.addEventListener('click', () => {
+        settingsEditProjPriorities.splice(idx, 1);
+        renderSettingsTab();
+      });
+      row.appendChild(delBtn);
+
+      list.appendChild(row);
+    });
+
+    const addBtn = document.createElement('button');
+    addBtn.className = 'add-task-btn';
+    addBtn.style.marginTop = '10px';
+    addBtn.textContent = '+ Add priority';
+    addBtn.addEventListener('click', () => {
+      settingsEditProjPriorities.push({ id: uid(), name: 'New Priority' });
+      renderSettingsTab();
+    });
+
+    body.appendChild(list);
+    body.appendChild(addBtn);
+
   } else if (settingsTab === 'data') {
     const wrap = document.createElement('div');
     wrap.style.cssText = 'display:flex;flex-direction:column;gap:12px;';
@@ -4382,10 +4659,16 @@ document.getElementById('settings-save-btn').addEventListener('click', () => {
   // Ensure Custom stays in locations
   if (!settingsEditLocs.includes('Custom')) settingsEditLocs.push('Custom');
   appData.settings.locations = settingsEditLocs;
+  appData.settings.projectStatuses = settingsEditProjStatuses;
+  appData.settings.projectPriorities = settingsEditProjPriorities;
   saveData();
   closeSettings();
   if (currentView === 'day') renderDailyView();
-  else renderWeeklyView();
+  else if (currentView === 'week') renderWeeklyView();
+  else if (currentView === 'projects') {
+    renderProjectsView();
+    if (activeProjectId) renderProjectPanel();
+  }
   showToast('Settings saved', 'success');
 });
 
@@ -4519,6 +4802,7 @@ document.addEventListener('keydown', e => {
     closeProjectPanel();
     document.getElementById('recur-choice-overlay').classList.add('hidden');
     document.getElementById('confirm-overlay').classList.add('hidden');
+    document.getElementById('add-column-overlay').classList.add('hidden');
   }
   if (e.key === 'ArrowLeft' && !e.target.matches('input,textarea,select') && currentView === 'day') navigate(-1);
   if (e.key === 'ArrowRight' && !e.target.matches('input,textarea,select') && currentView === 'day') navigate(1);
