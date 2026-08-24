@@ -1569,6 +1569,8 @@ select.form-input { cursor: pointer; }
     <button class="btn" id="btn-view-week">Week</button>
     <button class="btn" id="btn-view-projects">Projects</button>
   </div>
+  <div class="header-divider"></div>
+  <button class="btn" id="btn-full-day" title="Show all 24 hours, 12am–12am">Full Day</button>
   <div class="header-spacer"></div>
   <div class="header-actions">
     <button class="btn" id="btn-export" title="Export data">↑ Export</button>
@@ -2082,6 +2084,7 @@ function loadData() {
       settings: {
         categories: JSON.parse(JSON.stringify(DEFAULT_CATEGORIES)),
         locations: [...DEFAULT_LOCATIONS],
+        fullDayMode: false,
       },
       days: {},
       recurrences: {},
@@ -2093,6 +2096,7 @@ function loadData() {
   if (!appData.settings.locations) appData.settings.locations = [...DEFAULT_LOCATIONS];
   if (!appData.settings.projectStatuses) appData.settings.projectStatuses = JSON.parse(JSON.stringify(DEFAULT_PROJECT_STATUSES));
   if (!appData.settings.projectPriorities) appData.settings.projectPriorities = JSON.parse(JSON.stringify(DEFAULT_PROJECT_PRIORITIES));
+  if (appData.settings.fullDayMode === undefined) appData.settings.fullDayMode = false;
   if (!appData.days) appData.days = {};
   if (!appData.recurrences) appData.recurrences = {};
   if (!appData.projects) appData.projects = [];
@@ -2185,11 +2189,26 @@ function getBlocksForDay(ds) {
 
 // ── Grid constants ────────────────────────────────────────────
 
-const DAY_START_MIN = 7*60+30;  // 7:30am
-const DAY_END_MIN   = 17*60;    // 5:00pm
+const WORK_START_MIN = 7*60+30; // 7:30am
+const WORK_END_MIN   = 17*60;   // 5:00pm
 const SLOT_MIN      = 30;       // 30-min grid rows (visual)
 const SNAP_MIN      = 15;       // 15-min snap for drag/resize/create
-const TOTAL_SLOTS   = (DAY_END_MIN - DAY_START_MIN) / SLOT_MIN; // 19
+let DAY_START_MIN = WORK_START_MIN;
+let DAY_END_MIN   = WORK_END_MIN;
+let TOTAL_SLOTS   = (DAY_END_MIN - DAY_START_MIN) / SLOT_MIN; // 19
+
+// Switches the grid range between the default working hours (7:30am-5pm)
+// and the full 24-hour day (12am-12am), per appData.settings.fullDayMode.
+function applyDayRange() {
+  if (appData?.settings?.fullDayMode) {
+    DAY_START_MIN = 0;
+    DAY_END_MIN   = 24 * 60;
+  } else {
+    DAY_START_MIN = WORK_START_MIN;
+    DAY_END_MIN   = WORK_END_MIN;
+  }
+  TOTAL_SLOTS = (DAY_END_MIN - DAY_START_MIN) / SLOT_MIN;
+}
 
 // Convert time string to pixel offset from top of grid
 function timeToY(t) {
@@ -4628,6 +4647,8 @@ function renderSettingsTab() {
         () => {
           localStorage.removeItem('planner_data');
           loadData();
+          applyDayRange();
+          document.getElementById('btn-full-day').classList.toggle('active', appData.settings.fullDayMode);
           closeSettings();
           renderDailyView();
           showToast('All data cleared');
@@ -4705,6 +4726,10 @@ document.getElementById('import-file-input').addEventListener('change', e => {
         'This will replace your current planner data with the imported file.',
         () => {
           appData = imported;
+          if (!appData.settings) appData.settings = {};
+          if (appData.settings.fullDayMode === undefined) appData.settings.fullDayMode = false;
+          applyDayRange();
+          document.getElementById('btn-full-day').classList.toggle('active', appData.settings.fullDayMode);
           saveData();
           if (currentView === 'day') renderDailyView();
           else renderWeeklyView();
@@ -4779,6 +4804,15 @@ document.getElementById('btn-date-label').addEventListener('click', () => {
 document.getElementById('btn-view-day').addEventListener('click', () => setView('day'));
 document.getElementById('btn-view-week').addEventListener('click', () => setView('week'));
 document.getElementById('btn-view-projects').addEventListener('click', () => setView('projects'));
+
+document.getElementById('btn-full-day').addEventListener('click', () => {
+  appData.settings.fullDayMode = !appData.settings.fullDayMode;
+  document.getElementById('btn-full-day').classList.toggle('active', appData.settings.fullDayMode);
+  applyDayRange();
+  saveData();
+  if (currentView === 'day') renderDailyView();
+  else if (currentView === 'week') renderWeeklyView();
+});
 document.getElementById('btn-settings').addEventListener('click', openSettings);
 
 // ── Notes auto-save ───────────────────────────────────────────
@@ -4869,6 +4903,8 @@ if (window.matchMedia('(display-mode: standalone)').matches ||
 })();
 
 loadData();
+applyDayRange();
+document.getElementById('btn-full-day').classList.toggle('active', appData.settings.fullDayMode);
 currentWeekStart = getWeekMonday(currentDate);
 setView('day');
 
