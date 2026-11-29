@@ -1054,6 +1054,18 @@ select.form-input { cursor: pointer; }
 .task-priority-badge.medium { background: oklch(94% 0.07 70); color: oklch(40% 0.12 70); }
 .task-priority-badge.low { background: oklch(93% 0.04 200); color: oklch(40% 0.08 200); }
 .task-priority-badge.none { background: var(--bg-3); color: var(--text-muted); }
+/* Claude-required flag */
+.claude-logo { display: inline-block; flex-shrink: 0; vertical-align: middle; }
+.block-task-item .claude-logo { width: 12px; height: 12px; }
+.claude-toggle {
+  width: 22px; height: 22px; flex-shrink: 0;
+  display: inline-flex; align-items: center; justify-content: center;
+  border: none; background: transparent; border-radius: 6px; cursor: pointer; padding: 0;
+  opacity: 0.3; filter: grayscale(1); transition: opacity .15s, filter .15s, background .15s;
+}
+.claude-toggle:hover { opacity: 0.7; background: var(--bg-3); }
+.claude-toggle.on { opacity: 1; filter: none; }
+.claude-toggle .claude-logo { width: 14px; height: 14px; }
 .task-remove-btn {
   width: 18px;
   height: 18px;
@@ -1941,7 +1953,7 @@ select.form-input { cursor: pointer; }
          top3: [{ text, completed }],
          notes: "",
          blocks: [{ id, title, categoryId, start, end, location,
-                    customLocation, tasks:[{id,text,completed,priority}],
+                    customLocation, tasks:[{id,text,completed,priority,claude}],
                     notes, recurrenceId, recurrenceExclusion }]
        }
      },
@@ -2490,6 +2502,7 @@ function renderBlock(block, layer, laneInfo) {
         txt.textContent = task.text;
         item.appendChild(cb);
         item.appendChild(txt);
+        if (task.claude) item.appendChild(claudeLogo());
         // priority dot
         if (task.priority && task.priority !== 'none') {
           const pd = document.createElement('span');
@@ -3018,6 +3031,46 @@ document.getElementById('editor-recur-type').addEventListener('change', function
   toggleRecurFields(this.value, null);
 });
 
+// Claude logo (starburst) for tasks flagged as needing Claude
+function claudeLogo() {
+  const NS = 'http://www.w3.org/2000/svg';
+  const svg = document.createElementNS(NS, 'svg');
+  svg.setAttribute('viewBox', '0 0 24 24');
+  svg.setAttribute('class', 'claude-logo');
+  svg.setAttribute('aria-label', 'Claude');
+  const lens = [11, 9, 10.5, 8.5, 11, 9.5, 10, 8.5, 11, 9, 10.5, 9.5];
+  lens.forEach((len, i) => {
+    const a = (i / lens.length) * Math.PI * 2 + 0.2;
+    const line = document.createElementNS(NS, 'line');
+    line.setAttribute('x1', 12); line.setAttribute('y1', 12);
+    line.setAttribute('x2', (12 + Math.cos(a) * len).toFixed(2));
+    line.setAttribute('y2', (12 + Math.sin(a) * len).toFixed(2));
+    line.setAttribute('stroke', '#D97757');
+    line.setAttribute('stroke-width', '2.6');
+    line.setAttribute('stroke-linecap', 'round');
+    svg.appendChild(line);
+  });
+  const t = document.createElementNS(NS, 'title');
+  t.textContent = 'Claude required';
+  svg.appendChild(t);
+  return svg;
+}
+
+function claudeToggle(task, onChange) {
+  const btn = document.createElement('button');
+  btn.type = 'button';
+  btn.className = 'claude-toggle' + (task.claude ? ' on' : '');
+  btn.title = 'Claude required? (click to toggle)';
+  btn.appendChild(claudeLogo());
+  btn.addEventListener('click', e => {
+    e.preventDefault();
+    task.claude = !task.claude;
+    btn.classList.toggle('on', !!task.claude);
+    if (onChange) onChange();
+  });
+  return btn;
+}
+
 function renderEditorTasks(tasks) {
   const list = document.getElementById('editor-task-list');
   list.innerHTML = '';
@@ -3053,6 +3106,8 @@ function renderEditorTasks(tasks) {
       badge.textContent = next === 'none' ? '—' : next;
     });
     item.appendChild(badge);
+
+    item.appendChild(claudeToggle(tasks[idx]));
 
     const removeBtn = document.createElement('button');
     removeBtn.className = 'task-remove-btn';
@@ -3460,6 +3515,7 @@ function renderQaTasks() {
 
     row.appendChild(inp);
     row.appendChild(badge);
+    row.appendChild(claudeToggle(qaTasks[idx]));
     row.appendChild(rm);
     list.appendChild(row);
   });
