@@ -1066,6 +1066,14 @@ select.form-input { cursor: pointer; }
 .claude-toggle:hover { opacity: 0.7; background: var(--bg-3); }
 .claude-toggle.on { opacity: 1; filter: none; }
 .claude-toggle .claude-logo { width: 14px; height: 14px; }
+.title-with-claude { display: flex; align-items: center; gap: 5px; min-width: 0; }
+.title-with-claude > .title-text { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
+.block-title .claude-logo { width: 13px; height: 13px; }
+.week-block-title .claude-logo { width: 11px; height: 11px; }
+.editor-title-row { display: flex; align-items: center; gap: 8px; }
+.editor-title-row .form-input { flex: 1; }
+.editor-title-row .claude-toggle { width: 30px; height: 30px; }
+.editor-title-row .claude-toggle .claude-logo { width: 18px; height: 18px; }
 .task-remove-btn {
   width: 18px;
   height: 18px;
@@ -1690,7 +1698,10 @@ select.form-input { cursor: pointer; }
 
       <div class="form-group">
         <label for="editor-title">Block Title</label>
-        <input type="text" id="editor-title" class="form-input" placeholder="e.g. Team standup…">
+        <div class="editor-title-row">
+          <input type="text" id="editor-title" class="form-input" placeholder="e.g. Team standup…">
+          <span id="editor-claude-slot"></span>
+        </div>
       </div>
 
       <div class="form-row">
@@ -1866,6 +1877,7 @@ select.form-input { cursor: pointer; }
 <div id="quick-add-popover" class="hidden">
   <div class="qa-title-row">
     <input type="text" id="qa-title" placeholder="Block title…" autocomplete="off">
+    <span id="qa-claude-slot"></span>
   </div>
   <div class="qa-row">
     <label>Time</label>
@@ -2412,7 +2424,7 @@ function renderBlock(block, layer, laneInfo) {
   // Title
   const title = document.createElement('div');
   title.className = 'block-title';
-  title.textContent = block.title || '(untitled)';
+  setTitleWithClaude(title, block);
   content.appendChild(title);
 
   // Meta: time + location
@@ -2952,6 +2964,11 @@ function populateEditor(block, isNew) {
 
   document.getElementById('editor-modal-title').textContent = isNew ? 'New Block' : 'Edit Block';
   document.getElementById('editor-title').value = wb.title || '';
+  const ecs = document.getElementById('editor-claude-slot');
+  ecs.innerHTML = '';
+  const ecBtn = claudeToggle(wb);
+  ecBtn.title = 'Claude required for this block? (click to toggle)';
+  ecs.appendChild(ecBtn);
   document.getElementById('editor-start').value = wb.start || '';
   document.getElementById('editor-end').value = wb.end || '';
   document.getElementById('editor-notes').value = wb.notes || '';
@@ -3054,6 +3071,17 @@ function claudeLogo() {
   t.textContent = 'Claude required';
   svg.appendChild(t);
   return svg;
+}
+
+// Fill a title element with text, plus the Claude logo if the block is flagged
+function setTitleWithClaude(el, block) {
+  el.textContent = '';
+  el.classList.add('title-with-claude');
+  const t = document.createElement('span');
+  t.className = 'title-text';
+  t.textContent = block.title || '(untitled)';
+  el.appendChild(t);
+  if (block.claude) el.appendChild(claudeLogo());
 }
 
 function claudeToggle(task, onChange) {
@@ -3408,6 +3436,7 @@ function startGridSelect(e, slotTime) {
 }
 
 let qaTasks = []; // local task list while popover is open
+let qaFlags = { claude: false }; // block-level flags while popover is open
 
 function showQuickAdd(startTime, endTime, anchorRect, ghost) {
   qaTasks = [];
@@ -3438,6 +3467,12 @@ function showQuickAdd(startTime, endTime, anchorRect, ghost) {
 
   // Title
   document.getElementById('qa-title').value = '';
+  qaFlags = { claude: false };
+  const qcs = document.getElementById('qa-claude-slot');
+  qcs.innerHTML = '';
+  const qcBtn = claudeToggle(qaFlags);
+  qcBtn.title = 'Claude required for this block? (click to toggle)';
+  qcs.appendChild(qcBtn);
 
   // Tasks
   renderQaTasks();
@@ -3548,6 +3583,7 @@ function saveQuickAdd() {
     tasks: qaTasks.filter(t => t.text.trim()).map(t => ({ ...t, id: t.id || uid() })),
     notes: '',
     recurrenceId: null,
+    claude: !!qaFlags.claude,
   };
 
   const day = getDayData(currentDate);
@@ -3577,6 +3613,7 @@ function openFullEditorFromQA() {
     tasks: qaTasks.filter(t => t.text.trim()).map(t => ({ ...t, id: t.id || uid() })),
     notes: '',
     recurrenceId: null,
+    claude: !!qaFlags.claude,
   };
 
   closeQuickAdd();
@@ -3892,7 +3929,7 @@ function renderWeekGrid(dates) {
 
       const wt = document.createElement('div');
       wt.className = 'week-block-title';
-      wt.textContent = block.title || '(untitled)';
+      setTitleWithClaude(wt, block);
       wb.appendChild(wt);
 
       if (height > 30) {
